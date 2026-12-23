@@ -1,0 +1,8 @@
+rootProject.name = 'sovereign-states'
+
+// Set before Java and ModDevGradle resolve their class output directories.
+if (providers.gradleProperty('smoke').isPresent()) {
+    gradle.beforeProject { project ->
+        project.layout.buildDirectory = project.file('build-smoke')
+    }
+}

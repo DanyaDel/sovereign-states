@@ -1,0 +1,111 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.151'
+}
+version = '0.3.0'
+group = 'states'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories { mavenCentral() }
+neoForge {
+    version = '21.1.268'
+    runs {
+        configureEach {
+            systemProperty 'sovereign.core', file('../core/target/debug/sovereign-core').absolutePath
+        }
+        client { client() }
+        gameTestServer { type = 'gameTestServer' }
+    }
+    mods { sovereign_states { sourceSet sourceSets.main } }
+}
+
+dependencies {
+    implementation 'com.google.protobuf:protobuf-java:4.33.5'
+    if (!project.hasProperty('profileDir')) additionalRuntimeClasspath 'com.google.protobuf:protobuf-java:4.33.5'
+    jarJar('com.google.protobuf:protobuf-java:4.33.5') {
+        version { strictly '[4.33.5,4.34)'; prefer '4.33.5' }
+    }
+}
+
+def generated = layout.buildDirectory.dir('generated/wire')
+def generateWire = tasks.register('generateWire', Exec) {
+    inputs.files('../protocol/sovereign.proto', '../.tools/protoc')
+    outputs.dir(generated)
+    doFirst { generated.get().asFile.mkdirs() }
+    commandLine '../.tools/protoc', '-I../protocol', "--java_out=${generated.get().asFile}", '../protocol/sovereign.proto'
+}
+sourceSets.main.java.srcDir(generateWire)
+sourceSets {
+    ipc {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+tasks.register('ipcTest', JavaExec) {
+    classpath = sourceSets.ipc.runtimeClasspath
+    mainClass = 'states.IpcTest'
+    args file('../core/target/debug/sovereign-core')
+}
+
+if (providers.gradleProperty('smoke').isPresent()) {
+    tasks.named('jar') {
+        exclude 'states/ClientSmoke.class', 'states/PackTest.class', 'data/sovereign_states/structure/empty.nbt'
+    }
+    sourceSets.main.java.srcDir('src/smoke/java')
+    sourceSets.main.resources.srcDir('src/smoke/resources')
+    def sable = file('run/mods/sable-neoforge-1.21.1-2.0.6.jar')
+    def companion = tasks.register('extractCompanion', Sync) {
+        from zipTree(sable)
+        from zipTree('run/mods/create-1.21.1-6.0.10.jar')
+        include 'META-INF/jarjar/ponder-*.jar'
+        include 'META-INF/jarjar/sable-companion-common-*.jar'
+        into layout.buildDirectory.dir('companion')
+    }
+    dependencies {
+        compileOnly files(sable, 'run/mods/loconautics-0.1.4BETA.jar', 'run/mods/create-1.21.1-6.0.10.jar')
+        compileOnly files(fileTree(layout.buildDirectory.dir('companion')) { include '**/*.jar' }).builtBy(companion)
+    }
+    neoForge.runs.gameTestServer.systemProperty 'neoforge.enabledGameTestNamespaces', 'sovereign_states'
+}
+tasks.named('check') { dependsOn 'ipcTest' }
+
+if (project.hasProperty('profileDir')) {
+    sourceSets {
+        probe {
+            runtimeClasspath += configurations.runtimeClasspath.filter { !it.name.startsWith("protobuf-java-") }
+            compileClasspath += sourceSets.main.compileClasspath
+        }
+    }
+    neoForge.mods {
+        profile_probe { sourceSet sourceSets.probe }
+    }
+    neoForge.runs.client {
+        gameDirectory = file(project.property('profileDir'))
+        loadedMods = [neoForge.mods.profile_probe]
+        sourceSet = sourceSets.probe
+    }
+}
+
+if (project.hasProperty('smoke')) {
+    // GameTest may reset gameTime. Never share checkpoints with another run.
+    def isolated = layout.buildDirectory.dir("gametest-" + UUID.randomUUID())
+    def reduced = project.hasProperty('minimum')
+    def preparePack = tasks.register('prepareGameTestPack', Copy) {
+        from 'run/mods'
+        include 'create-1*.jar', 'create-aeronautics-*.jar', 'sable-neoforge-*.jar', 'loconautics-*.jar'
+        if (!reduced) include '*electroenergetics*.jar'
+        into isolated.map { it.dir('mods') }
+    }
+    neoForge.runs.gameTestServer {
+        gameDirectory = isolated
+        systemProperty 'probe.minimum', reduced.toString()
+    }
+    tasks.named('runGameTestServer') { dependsOn preparePack }
+    def gameLog = neoForge.runs.gameTestServer.gameDirectory.file('logs/latest.log')
+    tasks.named('runGameTestServer') {
+        doLast {
+            if (!gameLog.get().asFile.text.contains('All 3 required tests passed')) {
+                throw new GradleException('Missing GameTest success report')
+            }
+        }
+    }
+}

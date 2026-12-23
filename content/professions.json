@@ -1,0 +1,115 @@
+{
+  "farmer": {
+    "education": 0,
+    "skill": 1,
+    "minimum": 0,
+    "site": "composter",
+    "adult": true,
+    "vanilla": [
+      "farmer"
+    ]
+  },
+  "worker": {
+    "education": 0,
+    "skill": 1,
+    "minimum": 0,
+    "site": "mill",
+    "adult": true,
+    "vanilla": [
+      "armorer",
+      "weaponsmith",
+      "toolsmith",
+      "leatherworker",
+      "mason"
+    ]
+  },
+  "miner": {
+    "education": 0,
+    "skill": 1,
+    "minimum": 0,
+    "site": "mine",
+    "adult": true,
+    "vanilla": []
+  },
+  "builder": {
+    "education": 1,
+    "skill": 1,
+    "minimum": 5,
+    "site": "site",
+    "adult": true,
+    "vanilla": []
+  },
+  "trader": {
+    "education": 1,
+    "skill": 2,
+    "minimum": 5,
+    "site": "market",
+    "adult": true,
+    "vanilla": [
+      "cartographer",
+      "butcher",
+      "fisherman",
+      "fletcher",
+      "shepherd",
+      "cleric"
+    ]
+  },
+  "librarian": {
+    "education": 1,
+    "skill": 0,
+    "minimum": 5,
+    "site": "lectern",
+    "adult": true,
+    "vanilla": [
+      "librarian"
+    ]
+  },
+  "teacher": {
+    "education": 2,
+    "skill": 0,
+    "minimum": 10,
+    "site": "school",
+    "adult": true,
+    "vanilla": []
+  },
+  "engineer": {
+    "education": 3,
+    "skill": 1,
+    "minimum": 15,
+    "site": "factory",
+    "adult": true,
+    "vanilla": []
+  },
+  "mechanic": {
+    "education": 2,
+    "skill": 1,
+    "minimum": 10,
+    "site": "workshop",
+    "adult": true,
+    "vanilla": []
+  },
+  "electrician": {
+    "education": 2,
+    "skill": 1,
+    "minimum": 10,
+    "site": "grid",
+    "adult": true,
+    "vanilla": []
+  },
+  "driver": {
+    "education": 2,
+    "skill": 3,
+    "minimum": 10,
+    "site": "railway",
+    "adult": true,
+    "vanilla": []
+  },
+  "pilot": {
+    "education": 3,
+    "skill": 3,
+    "minimum": 15,
+    "site": "airport",
+    "adult": true,
+    "vanilla": []
+  }
+}

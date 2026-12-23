@@ -1,0 +1,157 @@
+syntax = "proto3";
+package sovereign;
+option java_package = "states.wire";
+message Frame {
+  uint32 version = 1;
+  string world = 2;
+  string session = 3;
+  uint64 request = 4;
+  enum Kind {
+    UNKNOWN = 0;
+    HELLO = 1;
+    READY = 2;
+    PING = 3;
+    PONG = 4;
+    STOP = 5;
+    STOPPED = 6;
+    REJECT = 7;
+    SYNC = 8;
+    STATS = 9;
+  }
+  Kind kind = 5;
+  Sync sync = 6;
+  Stats stats = 7;
+}
+
+message Sync {
+  uint64 game_tick = 1;
+  bool paused = 2;
+  repeated string players = 3;
+  bool checkpoint = 4;
+  uint64 acknowledged = 5;
+  repeated Survey surveys = 6;
+  uint64 cursor = 7;
+  Order order = 8;
+  repeated Presence people = 9;
+  int64 seed = 10;
+  uint64 district = 11;
+  uint32 year_ticks = 12;
+  uint32 school_ticks = 13;
+  uint32 lifespan = 14;
+}
+message Stats {
+  uint64 tick = 1;
+  uint64 checkpoint = 2;
+  uint32 citizens = 3;
+  uint32 players = 4;
+  uint32 nations = 5;
+  uint32 settlements = 6;
+  bool paused = 7;
+  bool caught_up = 8;
+  uint64 generation = 9;
+  repeated Tile tiles = 10;
+  uint64 revision = 11;
+  string result = 12;
+  repeated uint64 citizenship = 13;
+  repeated Profile profiles = 14;
+  Census census = 15;
+}
+message Survey {
+  string dim = 1;
+  sint32 x = 2;
+  sint32 z = 3;
+  sint32 height = 4;
+  uint32 terrain = 5;
+  bool village = 6;
+  sint32 y = 7;
+}
+message Tile {
+  string dim = 1;
+  sint32 x = 2;
+  sint32 z = 3;
+  sint32 height = 4;
+  uint32 terrain = 5;
+  uint64 revision = 6;
+  uint64 town = 7;
+  string name = 8;
+  uint64 country = 9;
+  string state = 10;
+  uint32 color = 11;
+  string ideology = 12;
+  string polity = 13;
+  uint64 capital = 14;
+  string seat = 15;
+  uint64 region = 16;
+  uint64 municipality = 17;
+  uint64 jurisdiction = 18;
+  bool disputed = 19;
+  sint32 block_x = 20;
+  sint32 block_z = 21;
+}
+message Order {
+  string actor = 1;
+  string dim = 2;
+  sint32 x = 3;
+  sint32 y = 4;
+  sint32 z = 5;
+  string name = 6;
+  string ideology = 7;
+  string polity = 8;
+  uint32 color = 9;
+  uint64 join = 10;
+  bool settle = 11;
+  string operation = 12;
+  uint64 teacher = 13;
+  bool apply = 14;
+  bool admit = 15;
+  string applicant = 16;
+}
+message Presence {
+  string uuid = 1;
+  string dim = 2;
+  sint32 x = 3;
+  sint32 y = 4;
+  sint32 z = 5;
+  enum Event { UPDATE=0; SPAWN=1; LOAD=2; UNLOAD=3; TRANSFER=4; DEATH=5; REMOVE=6; }
+  Event event = 6;
+  float health = 7;
+  string job = 8;
+  bool baby = 9;
+  bool distant = 10;
+  bool sleeping = 11;
+  bool home = 12;
+  bool food = 13;
+  bool danger = 14;
+  bool working = 15;
+  repeated string parents = 16;
+  bool raider = 17;
+  bool nearby = 18;
+  uint64 deliveries = 19;
+}
+message Profile {
+  string uuid = 1;
+  uint64 id = 2;
+  uint32 lod = 3;
+  string status = 4;
+  string name = 5;
+  uint32 age = 6;
+  string job = 7;
+  string nation = 8;
+  string town = 9;
+  uint32 education = 10;
+  repeated uint32 skills = 11;
+  repeated uint32 needs = 12;
+  repeated sint32 axes = 13;
+  string goal = 14;
+  uint64 town_id = 15;
+  uint64 nation_id = 16;
+  uint64 deliveries = 17;
+}
+message Census {
+  uint64 district = 1;
+  uint32 residents = 2;
+  uint32 country = 3;
+  uint32 virtual = 4;
+  uint32 educated = 5;
+  map<string,uint32> jobs = 6;
+}

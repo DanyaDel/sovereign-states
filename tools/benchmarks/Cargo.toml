@@ -1,0 +1,13 @@
+[workspace]
+
+[package]
+name = "storage-bench"
+version = "0.0.1"
+edition = "2024"
+publish = false
+
+[dependencies]
+bevy_ecs = { version = "=0.20.1", default-features = false, features = ["std", "multi_threaded"] }
+bevy_tasks = { version = "=0.20.1", features = ["multi_threaded"] }
+hecs = "=0.11.4"
+rayon = "1.11"

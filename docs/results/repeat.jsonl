@@ -1,0 +1,8 @@
+{"bytes":92591,"crc":1806062174,"generate_us":103,"load_us":352,"n":1000,"peak_kib":3436,"period_ns":[684,688,702],"rss_kib":3180,"save_us":288,"single_ns":[17,71,701]}
+{"bytes":936821,"crc":1558835762,"generate_us":660,"load_us":3617,"n":10000,"peak_kib":5924,"period_ns":[6982,9958,21819],"rss_kib":4084,"save_us":2927,"single_ns":[17,6812,6907]}
+{"bytes":9581163,"crc":2807247693,"generate_us":6035,"load_us":32272,"n":100000,"peak_kib":43992,"period_ns":[26235,31990,46719],"rss_kib":12276,"save_us":27876,"single_ns":[18,126,25802]}
+{"bytes":98046686,"crc":1748179823,"generate_us":45701,"load_us":327103,"n":1000000,"peak_kib":277516,"period_ns":[1355795,1524279,1661056],"rss_kib":102760,"save_us":274602,"single_ns":[22,684,1431828]}
+{"elapsed_ms":0,"rss_kib":3148,"stats":{"census":1000,"checkpoint":0,"citizens":1000,"entities":1269,"first_citizen":21,"first_nation":4,"nations":3,"needs":516826,"paused":false,"players":0,"settlements":10,"tick":8760000,"world":"years"},"years":1}
+{"elapsed_ms":3,"rss_kib":3148,"stats":{"census":1000,"checkpoint":0,"citizens":1000,"entities":1269,"first_citizen":21,"first_nation":4,"nations":3,"needs":507731,"paused":false,"players":0,"settlements":10,"tick":87600000,"world":"years"},"years":10}
+{"elapsed_ms":14,"rss_kib":3148,"stats":{"census":1000,"checkpoint":0,"citizens":1000,"entities":1269,"first_citizen":21,"first_nation":4,"nations":3,"needs":501531,"paused":false,"players":0,"settlements":10,"tick":438000000,"world":"years"},"years":50}
+{"elapsed_ms":28,"rss_kib":3148,"stats":{"census":1000,"checkpoint":0,"citizens":1000,"entities":1269,"first_citizen":21,"first_nation":4,"nations":3,"needs":491781,"paused":false,"players":0,"settlements":10,"tick":876000000,"world":"years"},"years":100}

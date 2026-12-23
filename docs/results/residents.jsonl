@@ -1,0 +1,4 @@
+{"bytes":394373,"error":null,"generate_us":960,"load_ms":1,"n":1000,"peak_kib":5000,"rss_kib":3916,"save_ms":1,"step_ns":[4757,6381,27752],"unload_ns":328}
+{"bytes":3955373,"error":null,"generate_us":11192,"load_ms":19,"n":10000,"peak_kib":24568,"rss_kib":12168,"save_ms":9,"step_ns":[95089,160272,183785],"unload_ns":343}
+{"bytes":39747901,"error":null,"generate_us":106611,"load_ms":184,"n":100000,"peak_kib":197376,"rss_kib":80456,"save_ms":100,"step_ns":[1795160,1993097,2107471],"unload_ns":381}
+{"bytes":399470229,"error":null,"generate_us":1147729,"load_ms":1809,"n":1000000,"peak_kib":1514956,"rss_kib":771372,"save_ms":1054,"step_ns":[15431034,17439939,17744399],"unload_ns":385}

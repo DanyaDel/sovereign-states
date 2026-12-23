@@ -1,0 +1,1 @@
+{"config":{"seed":42,"population":1000,"towns":10,"nations":3,"period":20},"actions":["pause","step","resume",{"advance":39},{"citizen":21},{"nation":4},"validate","stats"]}

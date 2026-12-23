@@ -1,0 +1,15 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="sovereign_states"
+version="0.3.0"
+displayName="Sovereign States"
+[[dependencies.sovereign_states]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.268]"
+[[dependencies.sovereign_states]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"

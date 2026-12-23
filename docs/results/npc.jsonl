@@ -1,0 +1,15 @@
+{"profile": "base", "n": 25, "mspt": [4.605335, 6.555754, 6.952184], "nav_ns": 397931, "calls": 50, "gc_ms": 43, "peak_kib": 1643760, "rss_kib": 1643760}
+{"profile": "base", "n": 50, "mspt": [7.466318, 16.796159, 18.111662], "nav_ns": 219565, "calls": 100, "gc_ms": 3, "peak_kib": 1660960, "rss_kib": 1660960}
+{"profile": "base", "n": 100, "mspt": [6.384352, 11.69364, 19.491668], "nav_ns": 103180, "calls": 190, "gc_ms": 5, "peak_kib": 1703636, "rss_kib": 1703636}
+{"profile": "base", "n": 200, "mspt": [8.902983, 12.848302, 16.932482], "nav_ns": 58234, "calls": 380, "gc_ms": 18, "peak_kib": 1705028, "rss_kib": 1705028}
+{"profile": "base", "n": 500, "mspt": [20.218076, 23.906208, 34.127147], "nav_ns": 60244, "calls": 940, "gc_ms": 43, "peak_kib": 1751336, "rss_kib": 1744492}
+{"profile": "pack", "n": 25, "mspt": [5.63771, 7.774345, 8.394605], "nav_ns": 400772, "calls": 50, "gc_ms": 41, "peak_kib": 3705016, "rss_kib": 3705016}
+{"profile": "pack", "n": 50, "mspt": [5.965557, 20.237886, 22.876404], "nav_ns": 188552, "calls": 100, "gc_ms": 0, "peak_kib": 3805916, "rss_kib": 3805916}
+{"profile": "pack", "n": 100, "mspt": [11.339655, 17.513433, 19.301131], "nav_ns": 147791, "calls": 190, "gc_ms": 9, "peak_kib": 3842912, "rss_kib": 3839548}
+{"profile": "pack", "n": 200, "mspt": [10.267374, 13.456241, 14.652141], "nav_ns": 65457, "calls": 380, "gc_ms": 12, "peak_kib": 3843512, "rss_kib": 3843512}
+{"profile": "pack", "n": 500, "mspt": [22.076993, 30.950674, 38.606535], "nav_ns": 52148, "calls": 940, "gc_ms": 52, "peak_kib": 3940816, "rss_kib": 3933404}
+{"profile": "mod", "n": 25, "mspt": [5.452579, 7.258616, 7.697348], "nav_ns": 401397, "calls": 50, "gc_ms": 30, "peak_kib": 3846792, "rss_kib": 3846792}
+{"profile": "mod", "n": 50, "mspt": [4.938305, 7.010527, 8.836722], "nav_ns": 149443, "calls": 100, "gc_ms": 13, "peak_kib": 3865320, "rss_kib": 3865320}
+{"profile": "mod", "n": 100, "mspt": [6.862269, 8.836263, 12.21037], "nav_ns": 102452, "calls": 190, "gc_ms": 10, "peak_kib": 3947592, "rss_kib": 3947592}
+{"profile": "mod", "n": 200, "mspt": [10.378083, 11.798714, 13.845656], "nav_ns": 66667, "calls": 380, "gc_ms": 9, "peak_kib": 3954756, "rss_kib": 3954756}
+{"profile": "mod", "n": 500, "mspt": [22.644512, 35.035024, 39.119662], "nav_ns": 50818, "calls": 940, "gc_ms": 49, "peak_kib": 4053680, "rss_kib": 4053680}
