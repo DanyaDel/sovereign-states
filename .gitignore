@@ -16,3 +16,5 @@ saves/
 *.pem
 /tools/benchmarks/target/
 /minecraft-mod/build-smoke/
+
+__pycache__/

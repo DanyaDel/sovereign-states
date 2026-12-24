@@ -66,6 +66,20 @@ impl Default for Config {
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Meta {
     #[serde(default)]
+    pub budget: crate::budget::Budget,
+    #[serde(default)]
+    pub offline: crate::offline::Vault,
+    #[serde(default)]
+    pub labor: crate::labor::Labor,
+    #[serde(default)]
+    pub companies: crate::enterprise::Companies,
+    #[serde(default)]
+    pub trades: crate::trade::Book,
+    #[serde(default)]
+    pub property: crate::property::Registry,
+    #[serde(default)]
+    pub ledger: crate::ledger::Ledger,
+    #[serde(default)]
     pub applications: BTreeMap<String, u64>,
     #[serde(default)]
     pub passports: BTreeMap<String, u64>,
@@ -185,6 +199,13 @@ impl Sim {
             registry: Default::default(),
             db,
             meta: Meta {
+                budget: Default::default(),
+                offline: Default::default(),
+                labor: Default::default(),
+                companies: Default::default(),
+                trades: Default::default(),
+                property: Default::default(),
+                ledger: Default::default(),
                 applications: Default::default(),
                 passports: Default::default(),
                 schools: Default::default(),
@@ -279,11 +300,15 @@ impl Sim {
                 }
             }
         };
-        if step {
+        let done = if step {
             meta.clock.step(apply)
         } else {
             meta.clock.advance(delta, budget, &mut apply)
-        }
+        }?;
+        meta.ledger.expire(meta.clock.tick);
+        meta.trades.expire(meta.clock.tick);
+        meta.labor.expire(meta.clock.tick);
+        Ok(done)
     }
     pub fn first(&self) -> (Id, Id) {
         let citizens = self
@@ -304,6 +329,16 @@ impl Sim {
     }
     pub fn validate(&self) -> Result<()> {
         self.meta.atlas.validate()?;
+        self.audit_titles()?;
+        self.audit_companies()?;
+        self.audit_labor()?;
+        self.audit_budget()?;
+        self.meta.offline.validate()?;
+        self.meta.ledger.audit(self.meta.clock.tick)?;
+        self.meta.trades.validate(&self.meta.ledger)?;
+        if self.meta.ledger.owners().any(|a| !self.owner_exists(a)) {
+            return Err("unknown account owner".into());
+        }
         self.validate_population()?;
         let w = &self.db.world;
         let cfg = &self.meta.config;

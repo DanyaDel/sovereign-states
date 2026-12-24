@@ -16,12 +16,51 @@ final class Population {
     volatile long selected;
     volatile Census census;
     private long nextCensus;
+    // Limit Sovereign's extra physical work. Vanilla AI and lifecycle events remain enabled.
+    private final int activeBudget = Math.clamp(Integer.getInteger("sovereign.activeNpcBudget", 200), 1, 8192);
+    private final Set<UUID> activeTasks = new HashSet<>();
+    private int rotation;
+
+    private void rotateTasks() {
+        activeTasks.clear();
+        for (var m : mills) activeTasks.add(m.worker.getUUID());
+        int count = loaded.size();
+        if (count <= activeBudget) return;
+        int offset = rotation % count;
+        int index = 0;
+        for (var m : loaded.values()) {
+            int rank = (index++ + count - offset) % count;
+            if (rank < activeBudget - mills.size() && !m.isRemoved())
+                activeTasks.add(m.getUUID());
+        }
+        rotation = (offset + Math.max(1, activeBudget - mills.size())) % count;
+    }
+
+    private boolean scheduled(Mob m) {
+        return loaded.size() <= activeBudget || activeTasks.contains(m.getUUID());
+    }
+
     private final List<Milling> mills = new ArrayList<>();
     boolean mill(Villager v, net.minecraft.core.BlockPos pos) {
-        if (v.isBaby() || mills.size() >= 16
-            || mills.stream().anyMatch(m -> m.worker == v || m.mill.equals(pos)))
+        return mill(v,pos,null);
+    }
+    private boolean mill(Villager v, net.minecraft.core.BlockPos pos, Shift shift) {
+        if (v.isBaby() || mills.size() >= Math.min(16, activeBudget) || !scheduled(v)
+            || mills.stream().anyMatch(m -> m.worker == v || (m.worker.level() == v.level() && m.mill.equals(pos))))
             return false;
-        mills.add(new Milling(v, pos));
+        if (!v.isAlive() || !v.level().hasChunkAt(pos.west()) || !v.level().hasChunkAt(pos)
+            || !(v.level().getBlockEntity(pos.west()) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity bin))
+            return false;
+        if (shift != null && (!BuiltInRegistries.ITEM.getKey(bin.getItem(0).getItem()).toString().equals(shift.getMillInput())
+            || !bin.getPersistentData().hasUUID("sovereign_store")
+            || !bin.getPersistentData().getUUID("sovereign_store").toString().equals(shift.getStore())
+            || v.getPersistentData().getLong("sovereign_started") >= shift.getId()
+            || !v.level().dimension().location().toString().equals(shift.getDim())
+            || shift.getDeadline() <= v.level().getGameTime()+600)) return false;
+        var reservation = Warehouse.reserve(bin, v.getUUID());
+        if (reservation == null) return false;
+        if(shift != null) v.getPersistentData().putLong("sovereign_started",shift.getId());
+        mills.add(new Milling(v, pos, reservation,shift==null ? 0 : shift.getId()));
         return true;
     }
     final ConcurrentMap<String, Profile> cards = new ConcurrentHashMap<>();
@@ -88,6 +127,7 @@ final class Population {
 
     void tick(MinecraftServer server) {
         int now = server.getTickCount();
+        if (now % 40 == 0) rotateTasks();
         mills.removeIf(m -> {
             if (!m.tick())
                 return false;
@@ -97,7 +137,7 @@ final class Population {
         });
         for (var m : (lifespan >= 18 ? List.copyOf(loaded.values()) : loaded.values()))
             if ((now + m.getId()) % 40 == 0 && !m.isRemoved()) {
-                boolean far = m.level().getNearestPlayer(m, 48) == null;
+                boolean far = !scheduled(m) || m.level().getNearestPlayer(m, 48) == null;
                 if (!far || (now + m.getId()) % 160 == 0) {
                     emit(m, Presence.Event.UPDATE);
                     if (m instanceof Villager v) {
@@ -105,8 +145,10 @@ final class Population {
                         if (profile != null && SovereignStates.ready() && lifespan >= 18
                             && profile.getAge() >= lifespan && !v.isBaby())
                             v.kill();
-                        else if (!far)
-                            guide(v, profile);
+                        else if (!far && profile != null && profile.hasShift() && SovereignStates.ready()) {
+                            var job = profile.getShift();
+                            mill(v,new net.minecraft.core.BlockPos(job.getX(),job.getY(),job.getZ()),job);
+                        } else if (!far) guide(v,profile);
                     }
                 }
             }
@@ -157,11 +199,13 @@ final class Population {
                     .setHealth(m.getHealth())
                     .setBaby(m.isBaby());
         var tag = m.getPersistentData();
+        b.setCompletedShift(tag.getLong("sovereign_completed"))
+            .setMillOutput(tag.getString("sovereign_output")).setMillUnits(tag.getInt("sovereign_units"));
         b.setDeliveries(tag.getLong("sovereign_deliveries"));
         if (tag.contains("sovereign_parent_a"))
             b.addParents(tag.getString("sovereign_parent_a")).addParents(tag.getString("sovereign_parent_b"));
         if (event == Presence.Event.UPDATE)
-            b.setDistant(m.level().getNearestPlayer(m, 48) == null);
+            b.setDistant(!scheduled(m) || m.level().getNearestPlayer(m, 48) == null);
         if (m instanceof Villager v)
             b.setJob(
                 BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).toString());

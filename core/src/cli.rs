@@ -83,6 +83,9 @@ pub struct Scenario {
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
+    Post(crate::ledger::Order),
+    Balance(crate::ledger::Account),
+    History(usize),
     Pause,
     Resume,
     Advance(u64),
@@ -102,6 +105,19 @@ pub fn execute(s: &mut Sim, actions: Vec<Action>) -> Result<Vec<Value>> {
     let mut output = vec![];
     for a in actions {
         match a {
+            Action::Post(o) => {
+                if !s.owner_exists(o.from) || !s.owner_exists(o.to) {
+                    return Err("unknown owner".into());
+                }
+                output.push(json!(s.meta.ledger.post(s.meta.clock.tick, o)?))
+            }
+            Action::Balance(a) => {
+                if !s.owner_exists(a) {
+                    return Err("unknown owner".into());
+                }
+                output.push(json!({"balance":s.meta.ledger.balance(a)}))
+            }
+            Action::History(n) => output.push(json!(s.meta.ledger.history(n))),
             Action::Pause => s.meta.clock.paused = true,
             Action::Resume => s.meta.clock.paused = false,
             Action::Step => {
@@ -179,6 +195,7 @@ fn run() -> Result<Value> {
                         a,
                         Action::Advance(_)
                             | Action::Step
+                            | Action::Post(_)
                             | Action::Pause
                             | Action::Resume
                             | Action::Register(_)
@@ -200,7 +217,7 @@ fn run() -> Result<Value> {
             .checkpoint
             .checked_add(1)
             .ok_or("checkpoint overflow")?;
-        file.commit(&s)?;
+        file.checkpoint(&mut s)?;
     }
     Ok(json!({"version":1,"stats":s.stats(),"output":output}))
 }

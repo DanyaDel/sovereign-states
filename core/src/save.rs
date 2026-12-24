@@ -49,6 +49,13 @@ impl Save {
             generation: 0,
         })
     }
+    pub fn checkpoint(&mut self, s: &mut Sim) -> Result<()> {
+        s.validate()?;
+        if s.meta.ledger.active_len() >= 50000 {
+            s.meta.ledger.archive(&self.dir)?;
+        }
+        self.commit(s)
+    }
     pub fn exists(&self) -> bool {
         ["state", "previous"]
             .iter()
@@ -67,7 +74,7 @@ impl Save {
             return Err("checksum".into());
         }
         let snap: Snapshot = match data[8] {
-            1..=3 => serde_json::from_slice(&data[9..]).map_err(err)?,
+            1..=4 => serde_json::from_slice(&data[9..]).map_err(err)?,
             _ => return Err("unsupported snapshot version".into()),
         };
         let mut db = Store::default();
@@ -90,6 +97,15 @@ impl Save {
             meta: snap.meta,
             db,
         };
+        sim.meta
+            .ledger
+            .restore(&self.dir)
+            .map_err(|e| format!("ledger restore: {e}"))?;
+        sim.meta.ledger.expire(sim.meta.clock.tick);
+        sim.meta.trades.expire(sim.meta.clock.tick);
+        sim.meta.trades.rebuild_markets(&sim.meta.companies)?;
+        sim.meta.labor.rebuild_deliveries();
+        sim.meta.labor.expire(sim.meta.clock.tick);
         sim.meta.atlas.rebuild()?;
         sim.rebuild_people()?;
         sim.validate()?;
@@ -102,7 +118,9 @@ impl Save {
                 self.recovered = false;
                 Ok(s)
             }
-            Err(e) if e == "unsupported snapshot version" => Err(e),
+            Err(e) if e.starts_with("ledger restore:") || e == "unsupported snapshot version" => {
+                Err(e)
+            }
             Err(e) => {
                 let backup = self
                     .read("previous")
@@ -145,7 +163,7 @@ impl Save {
         };
         {
             let mut writer = BufWriter::with_capacity(65536, &mut out);
-            writer.write_all(&[3]).map_err(err)?;
+            writer.write_all(&[4]).map_err(err)?;
             serde_json::to_writer(&mut writer, &snap).map_err(err)?;
             writer.flush().map_err(err)?;
         }
@@ -226,7 +244,7 @@ fn migrate_v2() {
     let mut save = Save::open(&path).unwrap();
     let s = Sim::new(Default::default(), "world".into()).unwrap();
     let mut json = serde_json::to_value(s.snapshot()).unwrap();
-    for field in ["applications", "passports", "schools", "life"] {
+    for field in ["applications", "passports", "schools", "life", "ledger"] {
         json["meta"].as_object_mut().unwrap().remove(field);
     }
     let mut bytes = b"SSIM\0\0\0\0\x02".to_vec();

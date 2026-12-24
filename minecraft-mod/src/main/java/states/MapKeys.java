@@ -41,6 +41,12 @@ public final class MapKeys {
             target.ifPresent(v -> c.execute(() -> c.setScreen(new CitizenScreen(v.getStringUUID()))));
             return target.isPresent() ? 1 : 0;
         }));
+        event.getDispatcher().register(Commands.literal("wallet").executes(ctx -> {
+            var c = Minecraft.getInstance();
+            if (c.player == null || c.getSingleplayerServer() == null) return 0;
+            c.execute(() -> c.setScreen(new WalletScreen()));
+            return 1;
+        }));
         event.getDispatcher().register(Commands.literal("atlas").executes(ctx -> open()));
     }
 

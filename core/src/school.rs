@@ -110,7 +110,7 @@ fn lesson() {
         ..Default::default()
     };
     let t = s.observe_person(&v).unwrap().0.id;
-    s.school(t, "m:w", [0; 3]).unwrap();
+    let town = s.school(t, "m:w", [0; 3]).unwrap();
     v.uuid = "22222222-2222-3333-4444-555555555555".into();
     v.baby = true;
     let child = s.observe_person(&v).unwrap().0.id;
@@ -118,4 +118,24 @@ fn lesson() {
     s.meta.life.school_period = 120;
     s.advance(120, 10, false).unwrap();
     assert_eq!(s.db.get::<Resident>(Id(child)).unwrap().person.education, 1);
+    use crate::ledger::{Account, BASE, Order};
+    assert!(s.school_payroll(town, 5).is_err());
+    s.meta
+        .ledger
+        .post(
+            120,
+            Order {
+                id: 1,
+                currency: BASE,
+                from: Account::Issuer,
+                to: Account::Municipality(town),
+                amount: 50,
+                reason: "seed".into(),
+            },
+        )
+        .unwrap();
+    assert_eq!(s.school_payroll(town, 5).unwrap(), 5);
+    assert_eq!(s.school_payroll(town, 5).unwrap(), 0);
+    assert_eq!(s.meta.ledger.balance(Account::Citizen(t)), 5);
+    s.validate().unwrap();
 }

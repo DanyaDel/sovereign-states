@@ -92,7 +92,8 @@ impl Session {
         let mut changed = false;
         if done {
             for v in &input.people {
-                let (p, dirty) = sim.observe_person(v)?;
+                let (mut p, dirty) = sim.observe_person(v)?;
+                changed |= sim.recruit(v, &mut p)?;
                 profiles.push(p);
                 changed |= dirty;
             }
@@ -100,6 +101,8 @@ impl Session {
         let atlas = &mut sim.meta.atlas;
         let mut dirty = changed;
         let mut result = String::new();
+        let mut wallet = None;
+        let mut sale_status = SaleStatus::Rejected;
         if done {
             for v in &input.surveys {
                 dirty |= atlas.observe(&v.dim, [v.x, v.y, v.z], v.height, v.terrain, v.village)?;
@@ -107,6 +110,49 @@ impl Session {
             if let Some(o) = &input.order {
                 result = if !uuid(&o.operation) {
                     "invalid operation".into()
+                } else if let Some(c) = &o.company {
+                    if !input.players.contains(&o.actor) {
+                        "player offline".to_string()
+                    } else {
+                        let actor =
+                            sovereign_core::ledger::Account::Player(sim.register(&o.actor)?.0);
+                        match sim.company_command(actor, o, c) {
+                            Ok(msg) => {
+                                dirty |= c.action != 1;
+                                msg
+                            }
+                            Err(e) => e,
+                        }
+                    }
+                } else if let Some(sale) = &o.sale {
+                    match sim.counter(o, sale, &input.players) {
+                        Ok(msg) => {
+                            dirty = true;
+                            use sovereign_core::trade::Phase;
+                            sale_status = match sim.meta.trades.get(sale.id)?.phase {
+                                Phase::Funded => SaleStatus::Funded,
+                                Phase::Reserved => SaleStatus::Reserved,
+                                Phase::Dispatched => SaleStatus::Dispatched,
+                                Phase::Settled(_) => SaleStatus::Settled,
+                                Phase::Cancelled => SaleStatus::Cancelled,
+                                Phase::Review => SaleStatus::Review,
+                                Phase::Released => SaleStatus::Released,
+                            };
+                            msg
+                        }
+                        Err(e) => e,
+                    }
+                } else if let Some(m) = &o.money {
+                    match sim.money(&o.actor, m, &input.players) {
+                        Ok(msg) => {
+                            dirty |= m.action != 0;
+                            if m.action == 0 {
+                                wallet = sim.wallet(&o.actor);
+                            }
+                            msg
+                        }
+                        Err(e) => e,
+                    }
                 } else if let Some(r) = &atlas.last_order
                     && r.operation == o.operation
                 {
@@ -156,7 +202,7 @@ impl Session {
         if (input.checkpoint || dirty) && done {
             sim.meta.checkpoint = input.game_tick;
             if let Some(db) = self.save.as_mut()
-                && let Err(e) = db.commit(sim)
+                && let Err(e) = db.checkpoint(sim)
             {
                 // A failed fsync can leave either generation on disk.
                 // Re-read it before allowing any further acknowledgments.
@@ -165,6 +211,7 @@ impl Session {
             }
         }
         Ok(Stats {
+            sale_status: sale_status as i32,
             census: (input.district != 0).then(|| sim.census(input.district)),
             profiles,
             tick: sim.meta.clock.tick,
@@ -178,12 +225,13 @@ impl Session {
             generation: self.save.as_ref().map_or(0, |db| db.generation),
             result,
             citizenship: input.players.iter().map(|p| sim.citizenship(p)).collect(),
-            tiles: if input.people.is_empty() && input.district == 0 {
+            tiles: if wallet.is_none() && input.people.is_empty() && input.district == 0 {
                 tiles::page(&sim.meta.atlas, input.cursor)
             } else {
                 vec![]
             },
             revision: sim.meta.atlas.revision,
+            wallet,
         })
     }
     fn reply(&mut self, input: &Frame, connected: bool) -> Kind {
@@ -438,6 +486,49 @@ fn retry_after_persisted_order() {
         let stats = session.sync("test", &input).unwrap();
         assert_eq!(stats.result, "OK #1");
         assert_eq!((stats.settlements, stats.generation), (1, 1));
+    }
+    std::fs::remove_dir_all(path).unwrap();
+}
+
+#[test]
+fn server_money_retry() {
+    let path = std::env::temp_dir().join(format!("mint-{}", std::process::id()));
+    let actor = "11111111-2222-3333-4444-555555555555".to_string();
+    let mut input = Sync {
+        game_tick: 20,
+        players: vec![actor.clone()],
+        order: Some(Order {
+            actor,
+            operation: "12345678-2222-3333-4444-555555555555".into(),
+            money: Some(Money {
+                action: money::Action::Issue as i32,
+                transaction: 1,
+                amount: 42,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    for i in 0..3 {
+        let mut session = Session {
+            save: Some(Save::open(&path).unwrap()),
+            ..Default::default()
+        };
+        let reply = session.sync("test", &input).unwrap();
+        if i == 0 {
+            assert!(reply.result.contains("requires creative"));
+            input
+                .order
+                .as_mut()
+                .unwrap()
+                .money
+                .as_mut()
+                .unwrap()
+                .operator_creative = true;
+        } else {
+            assert!(reply.result.contains("Total 42 available 42"))
+        }
     }
     std::fs::remove_dir_all(path).unwrap();
 }

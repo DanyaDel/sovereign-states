@@ -29,13 +29,121 @@ public final class ProfileProbe {
     private int step, action;
     private final boolean terrain = Files.exists(Path.of(".terrain"));
     private int travel;
+    private final boolean factory=Files.exists(Path.of(".factory"));
+    private boolean bought;
+    private int produced, offers, walletStage;
+    private boolean startedMill, checkedMill, commanded;
+    private BlockPos mill;
+    private java.util.UUID warehouseId;
     private void terrainTest(Minecraft c) {
         long left = (deadline - System.nanoTime()) / 1000000;
         var s = c.getSingleplayerServer();
-        if (travel == 0 && left < 28000 || travel == 1 && left < 14000) {
+        if (!startedMill && left < (factory ? 39000 : 71000)) {
+            startedMill = true;
+            s.execute(() -> {
+                var player = s.getPlayerList().getPlayers().getFirst();
+                var level = s.overworld();
+                mill = new BlockPos(village.getX()+4, 156, village.getZ()+4);
+                if(factory){
+                    level.setBlockAndUpdate(mill.below(),net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                        net.minecraft.resources.ResourceLocation.parse("create:creative_motor")).defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING,
+                            net.minecraft.core.Direction.UP));
+                    level.setBlockAndUpdate(mill.south().below(),Blocks.STONE.defaultBlockState());
+                }
+                level.setBlockAndUpdate(mill, net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                    net.minecraft.resources.ResourceLocation.parse("create:millstone")).defaultBlockState());
+                level.setBlockAndUpdate(mill.west(), Blocks.BARREL.defaultBlockState());
+                var bin = (net.minecraft.world.level.block.entity.BarrelBlockEntity) level.getBlockEntity(mill.west());
+                bin.setItem(0,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT,2));
+                if(factory) bin.setItem(2,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD,1));
+                var worker = new net.minecraft.world.entity.npc.Villager(net.minecraft.world.entity.EntityType.VILLAGER,level);
+                worker.setNoAi(true);
+                worker.setNoGravity(true);
+                worker.moveTo(mill.getX()+0.5,factory?156:157,mill.getZ()+(factory?1.5:3.5));
+                level.addFreshEntity(worker);
+                player.teleportTo(mill.getX()+0.5,157,mill.getZ()+0.5);
+            });
+        }
+        if (startedMill && !commanded && left < (factory ? 30000 : 64000)) {
+            commanded = true;
+            s.execute(() -> {
+                var player=s.getPlayerList().getPlayers().getFirst();
+                var bin=(net.minecraft.world.level.block.entity.BarrelBlockEntity)s.overworld().getBlockEntity(mill.west());
+                player.teleportTo(mill.getX()+0.5,157,mill.getZ()+0.5);
+                if(factory){
+                    for(String command : java.util.List.of("money issue 1 50","company register Test Mill",
+                            "company deposit 1 2 40","company mill_shift 1 12"))
+                        s.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "sovereign "+command);
+                    return;
+                }
+                s.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "sovereign mill");
+                if (!bin.getPersistentData().hasUUID("sovereign_store")) {
+                    LogUtils.getLogger().error("STORE could not dispatch at {} creative={} nearby={}",
+                        player.blockPosition(),player.isCreative(),s.overworld().getEntitiesOfClass(
+                        net.minecraft.world.entity.npc.Villager.class,player.getBoundingBox().inflate(4)).size());
+                    return;
+                }
+                warehouseId = bin.getPersistentData().getUUID("sovereign_store");
+                LogUtils.getLogger().info("STORE reserved {}",warehouseId);
+                s.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "sovereign money issue 1 50");
+            });
+        }
+        if(factory){
+            if (walletStage == 0 && left < 4500) {
+                walletStage++;
+                c.player.connection.sendCommand("wallet");
+            } else if (walletStage == 1 && left < 2500) {
+                if (c.screen == null || !c.screen.getClass().getName().equals("states.WalletScreen"))
+                    throw new IllegalStateException("Missing wallet");
+                snapshot(c,"wallet");
+                walletStage++;
+            } else if (walletStage == 2 && left < 1000) {
+                c.setScreen(null);
+                walletStage++;
+            }
+            if(offers<2 && left<12000-offers*5000){
+                int offer=offers++;
+                s.execute(()->{
+                    var player=s.getPlayerList().getPlayers().getFirst();
+                    var bin=(net.minecraft.world.level.block.entity.BarrelBlockEntity)s.overworld().getBlockEntity(mill.west());
+                    if(offer==0) produced=bin.getItem(1).getCount();
+                    player.teleportTo(mill.getX()-0.5,157,mill.getZ()+0.5);
+                    s.getCommands().performPrefixedCommand(player.createCommandSourceStack(),
+                        offer==0?"sovereign company flour 1 1 6":"sovereign company bread 1 2 4");
+                });
+            }
+            return;
+        }
+        if (!checkedMill && travel == 2 && left < 13000) {
+            checkedMill = true;
+            s.execute(() -> {
+                var player = s.getPlayerList().getPlayers().getFirst();
+                var level=s.overworld();
+                if(!level.hasChunkAt(mill.west())) return;
+                player.teleportTo(mill.getX()-0.5,157,mill.getZ()+0.5);
+                s.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "sovereign warehouse");
+                var bin=(net.minecraft.world.level.block.entity.BarrelBlockEntity)level.getBlockEntity(mill.west());
+                var tag=bin.getPersistentData();
+                if(warehouseId!=null && warehouseId.equals(tag.getUUID("sovereign_store")) && !tag.contains("sovereign_order")
+                    && bin.getItem(0).getCount()==2 && bin.getItem(1).isEmpty())
+                    LogUtils.getLogger().info("STORE recovered {}",warehouseId);
+            });
+        }
+        if (checkedMill && !bought && left < 10000) {
+            bought = true;
+            s.execute(() -> {
+                var player=s.getPlayerList().getPlayers().getFirst();
+                player.teleportTo(mill.getX()-0.5,157,mill.getZ()+0.5);
+                s.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "sovereign testbuy 1 20");
+            });
+        }
+        if (travel == 0 && left < 59000 || travel == 1 && left < 20000) {
             boolean away = travel++ == 0;
             s.execute(() -> {
                 var player = s.getPlayerList().getPlayers().getFirst();
+                if (!away && !s.overworld().hasChunkAt(mill.west()))
+                    LogUtils.getLogger().info("STORE unloaded {}",warehouseId);
                 var v = away ? village.offset(768, 0, 768) : village;
                 player.teleportTo(v.getX() + 6.5, 125, v.getZ() + 6.5);
                 LogUtils.getLogger().info("TRAVEL away={}", away);
@@ -62,6 +170,14 @@ public final class ProfileProbe {
             travel++;
         } else if (phase == 2 && step == 0 && travel == 2 && left < 29900) {
             client.setScreen(null);
+            server.execute(() -> {
+                var player = server.getPlayerList().getPlayers().getFirst();
+                var source = player.createCommandSourceStack();
+                for (String command : java.util.List.of("money issue 1 50", "company register Coast Mill",
+                        "company deposit 1 2 40", "company pause 1", "company resume 1",
+                        "company withdraw 1 3 10", "company info 1"))
+                    server.getCommands().performPrefixedCommand(source, "sovereign " + command);
+            });
             travel++;
         } else if (phase == 2 && step == 0 && left < 23500) {
             step++;
@@ -141,7 +257,36 @@ public final class ProfileProbe {
     private long deadline;
     private CompletableFuture<Void> check;
 
+    // Probe source set only. No fault injection in the packaged mod.
+    private void saleFault(net.neoforged.neoforge.event.tick.ServerTickEvent.Pre event) {
+        if (produced == 0 || !factory) return;
+        var dir = Path.of("").toAbsolutePath();
+        if (!dir.getFileName().toString().matches("profile-[A-Za-z0-9]{8}")
+            || !Files.isRegularFile(dir.resolve(".isolated-probe"))) return;
+        try {
+            String phase = Files.readString(dir.resolve(".halt-sale")).strip();
+            if (!java.util.Set.of("Funded","Reserved","Dispatched","Settled").contains(phase)) return;
+            var bytes = Files.readAllBytes(dir.resolve("saves/Dev Flat/sovereign-core/state"));
+            var root = com.google.gson.JsonParser.parseString(new String(bytes,9,bytes.length-9,
+                java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            var records = root.getAsJsonObject("meta").getAsJsonObject("trades").getAsJsonObject("records");
+            if (!records.has("1")) return;
+            var status = records.getAsJsonObject("1").get("phase");
+            if (status.isJsonObject() ? !status.getAsJsonObject().has(phase) : !status.getAsString().equals(phase))
+                return;
+            var server = event.getServer();
+            server.getPlayerList().saveAll();
+            if (!server.saveEverything(false,true,true)) throw new IllegalStateException("save failed");
+            System.out.printf("SALEHALT %s %d %d %d %d%n", phase, mill.getX()-1, mill.getY(), mill.getZ(), produced);
+            System.out.flush();
+            Runtime.getRuntime().halt(86);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     public ProfileProbe() {
+        if (factory && Files.exists(Path.of(".halt-sale"))) NeoForge.EVENT_BUS.addListener(this::saleFault);
         NeoForge.EVENT_BUS.addListener(this::tick);
         if (load != null)
             NeoForge.EVENT_BUS.addListener(load::tick);
@@ -212,6 +357,20 @@ public final class ProfileProbe {
             phase++;
             check = server.submit(() -> {
                 var level = server.overworld();
+                if (terrain && !first) {
+                    var p=server.getPlayerList().getPlayers().getFirst();
+                    var bin=(net.minecraft.world.level.block.entity.BarrelBlockEntity)level.getBlockEntity(mill.west());
+                    var flour=net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                        net.minecraft.resources.ResourceLocation.parse("create:wheat_flour"));
+                    if(factory && bin!=null && bin.getItem(0).getCount()==1 && produced>0
+                        && bin.getItem(1).getCount()==produced-1 && bin.getItem(2).isEmpty()
+                        && p.getInventory().countItem(flour)==1
+                        && bin.getPersistentData().getLong("sovereign_counter_delivery")==2)
+                        LogUtils.getLogger().info("STORE verified delivery");
+                    if (bin != null && bin.getItem(0).getCount()==1 && p.getInventory().countItem(net.minecraft.world.item.Items.WHEAT)==1
+                        && bin.getPersistentData().getLong("sovereign_counter_delivery")==1)
+                        LogUtils.getLogger().info("STORE verified delivery");
+                }
                 if (load != null && first)
                     load.started = true;
                 if (society != null && first)
@@ -240,7 +399,7 @@ public final class ProfileProbe {
                 LogUtils.getLogger().info("PROBE marker {}", first ? "placed" : "restored");
             });
             deadline = System.nanoTime()
-                + ((map || terrain || society != null) ? (first ? 44L : 8L)
+                + ((map || terrain || society != null) ? (first ? (terrain && !factory ? 79L : 44L) : 8L)
                           : first                      ? 13L
                                                        : 3L)
                     * 1_000_000_000;

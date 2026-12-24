@@ -55,6 +55,8 @@ message Stats {
   repeated uint64 citizenship = 13;
   repeated Profile profiles = 14;
   Census census = 15;
+  SaleStatus sale_status = 16;
+  Wallet wallet = 17;
 }
 message Survey {
   string dim = 1;
@@ -105,6 +107,9 @@ message Order {
   bool apply = 14;
   bool admit = 15;
   string applicant = 16;
+  Money money = 17;
+  CounterSale sale = 18;
+  CompanyCommand company = 19;
 }
 message Presence {
   string uuid = 1;
@@ -127,6 +132,9 @@ message Presence {
   bool raider = 17;
   bool nearby = 18;
   uint64 deliveries = 19;
+  uint64 completed_shift = 20;
+  string mill_output = 21;
+  uint32 mill_units = 22;
 }
 message Profile {
   string uuid = 1;
@@ -146,6 +154,7 @@ message Profile {
   uint64 town_id = 15;
   uint64 nation_id = 16;
   uint64 deliveries = 17;
+  Shift shift = 18;
 }
 message Census {
   uint64 district = 1;
@@ -154,4 +163,59 @@ message Census {
   uint32 virtual = 4;
   uint32 educated = 5;
   map<string,uint32> jobs = 6;
+}
+message Money {
+  enum Action { BALANCE=0; PAY=1; ISSUE=2; BURN=3; HOLD=4; CANCEL=5; CAPTURE=6; INSPECT_TRADE=7; CONFIRM_DELIVERY=8; WAIVE_PAYMENT=9; }
+  Action action=1;
+  uint64 transaction=2;
+  uint64 amount=3;
+  string recipient=4;
+  uint64 reservation=5;
+  bool operator_creative=6;
+}
+message CounterSale {
+  uint64 firm = 8;
+  uint32 slot = 9;
+  enum Step { FUND = 0; LOCK = 1; PICKUP = 2; DELIVER = 3; ABORT = 4; }
+  Step step = 1;
+  uint64 id = 2;
+  string store = 3;
+  string seller = 4;
+  string product = 5;
+  uint64 price = 6;
+  bool operator_creative = 7;
+}
+enum SaleStatus { REJECTED=0; FUNDED=1; RESERVED=2; DISPATCHED=3; SETTLED=4; CANCELLED=5; REVIEW=6; RELEASED=7; }
+message CompanyCommand {
+  string store=5;
+  string mill_input=6;
+  enum Action { REGISTER=0; INFO=1; DEPOSIT=2; WITHDRAW=3; PAUSE=4; RESUME=5; CLOSE=6; MILL_SHIFT=7; CANCEL_VACANCY=8; }
+  Action action=1;
+  uint64 id=2;
+  uint64 amount=3;
+  uint64 transaction=4;
+}
+message Shift {
+ uint64 id=1;
+ string store=2;
+ string dim=3;
+ sint32 x=4;
+ sint32 y=5;
+ sint32 z=6;
+ uint64 deadline=7;
+ string mill_input=8;
+}
+
+message Wallet {
+  uint64 total = 1;
+  uint64 available = 2;
+  uint64 reserved = 3;
+  repeated Movement recent = 4;
+}
+message Movement {
+  uint64 id = 1;
+  uint64 tick = 2;
+  uint64 amount = 3;
+  bool incoming = 4;
+  string category = 5;
 }

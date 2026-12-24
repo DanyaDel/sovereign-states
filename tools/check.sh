@@ -11,4 +11,5 @@ tools/bootstrap.sh
 )
 python3 tools/parent_exit.py
 python3 tools/replay.py
+python3 tools/ledger_test.py
 (cd minecraft-mod && ./gradlew build)

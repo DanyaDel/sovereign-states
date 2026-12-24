@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.npc.Villager;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
 
@@ -13,15 +12,31 @@ final class Milling {
     final Villager worker;
     final BlockPos mill;
     private int stage, ticks, slot;
-    Milling(Villager worker, BlockPos mill) {
+    private final Warehouse reservation;
+    private final MillRecipe recipe;
+    private final long shift;
+    private final net.minecraft.world.level.Level origin;
+    Milling(Villager worker, BlockPos mill, Warehouse reservation) {
+        this(worker,mill,reservation,0);
+    }
+    Milling(Villager worker, BlockPos mill, Warehouse reservation, long shift) {
+        this.shift=shift;
+        this.reservation = reservation;
+        recipe = reservation.recipe();
+        origin = worker.level();
         this.worker = worker;
         this.mill = mill.immutable();
     }
     boolean tick() {
+        boolean stop = advance();
+        if (stop) reservation.interrupt();
+        return stop;
+    }
+    private boolean advance() {
         var world = worker.level();
         var store = mill.west();
-        if (!worker.isAlive() || ++ticks > 600 || !world.hasChunkAt(mill) || !world.hasChunkAt(store)
-            || !(world.getBlockEntity(store) instanceof BarrelBlockEntity bin)
+        if (world != origin || !worker.isAlive() || ++ticks > 600 || !world.hasChunkAt(mill) || !world.hasChunkAt(store)
+            || !(world.getBlockEntity(store) instanceof BarrelBlockEntity bin) || !reservation.owns(bin)
             || !BuiltInRegistries.BLOCK.getKey(world.getBlockState(mill).getBlock())
                 .toString()
                 .equals("create:millstone"))
@@ -41,37 +56,34 @@ final class Milling {
                 for (int i = 0; i < machine.getSlots(); i++)
                     if (!machine.getStackInSlot(i).isEmpty())
                         return true;
-                if (!bin.getItem(0).is(Items.WHEAT) || !bin.getItem(1).isEmpty())
+                if (!reservation.ready())
                     return true;
                 while (slot < inv.getContainerSize() && !inv.getItem(slot).isEmpty()) slot++;
                 if (slot == inv.getContainerSize())
                     return true;
                 inv.setItem(slot, bin.removeItem(0, 1));
                 bin.setChanged();
-                stage++;
+                reservation.mark(++stage);
             }
             case 1 -> {
                 var grain = inv.getItem(slot);
-                if (!grain.is(Items.WHEAT) || grain.getCount() != 1)
+                if (MillRecipe.forInput(grain) != recipe || grain.getCount() != 1)
                     return true;
                 if (!machine.insertItem(0, grain, true).isEmpty())
                     return false;
                 var leftover = machine.insertItem(0, inv.removeItem(slot, 1), false);
                 inv.setItem(slot, leftover);
                 if (leftover.isEmpty())
-                    stage++;
+                    reservation.mark(++stage);
             }
             case 2 -> {
                 if (!inv.getItem(slot).isEmpty())
                     return true;
                 for (int i = 1; i < machine.getSlots(); i++) {
                     var item = machine.extractItem(i, 64, true);
-                    if (!item.isEmpty()
-                        && BuiltInRegistries.ITEM.getKey(item.getItem())
-                            .toString()
-                            .equals("create:wheat_flour")) {
+                    if (recipe.accepts(item)) {
                         inv.setItem(slot, machine.extractItem(i, item.getCount(), false));
-                        stage++;
+                        reservation.mark(++stage);
                         break;
                     }
                 }
@@ -79,13 +91,17 @@ final class Milling {
             case 3 -> {
                 if (!bin.getItem(1).isEmpty())
                     return false;
-                if (!BuiltInRegistries.ITEM.getKey(inv.getItem(slot).getItem())
-                        .toString()
-                        .equals("create:wheat_flour"))
+                if (!recipe.accepts(inv.getItem(slot)))
                     return true;
                 bin.setItem(1, inv.removeItem(slot, 64));
                 bin.setChanged();
+                reservation.mark(4);
                 var tag = worker.getPersistentData();
+                if (shift != 0) {
+                    tag.putLong("sovereign_completed", shift);
+                    tag.putString("sovereign_output", BuiltInRegistries.ITEM.getKey(bin.getItem(1).getItem()).toString());
+                    tag.putInt("sovereign_units", bin.getItem(1).getCount());
+                }
                 tag.putLong("sovereign_deliveries", tag.getLong("sovereign_deliveries") + 1);
                 return true;
             }

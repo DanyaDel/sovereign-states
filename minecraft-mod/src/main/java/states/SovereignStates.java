@@ -35,12 +35,14 @@ public final class SovereignStates {
         volatile boolean ready;
         volatile Sync sample;
         volatile Stats stats;
+        volatile Statement statement;
         final AtomicBoolean save = new AtomicBoolean(true);
         final Path directory;
         final ConcurrentHashMap<String, ConcurrentHashMap<Long, Tile>> tiles = new ConcurrentHashMap<>();
         final ArrayBlockingQueue<Order> orders = new ArrayBlockingQueue<>(32);
         final ArrayBlockingQueue<Notice> notices = new ArrayBlockingQueue<>(32);
         volatile java.util.Map<String, Long> citizens = java.util.Map.of();
+        final Counter counter = new Counter();
         final Population people = new Population();
         final Exploration exploration = new Exploration();
 
@@ -76,11 +78,24 @@ public final class SovereignStates {
         }
     }
 
-    private record Notice(String actor, String text) {}
+    private record Notice(String actor, String text, Order order, states.wire.Sovereign.SaleStatus status) {}
 
+    static boolean purchase(net.minecraft.server.level.ServerPlayer p, long id, long price) {
+        return purchase(p,id,price,0,0);
+    }
+    static boolean purchase(net.minecraft.server.level.ServerPlayer p,long id,long price,long firm,int slot) {
+        return ready() && active.counter.start(p,id,price,firm,slot);
+    }
     static boolean submit(Order order) {
         var s = active;
         return s != null && s.ready && s.orders.offer(order);
+    }
+
+    record Statement(String owner, states.wire.Sovereign.Wallet wallet, long tick) {}
+    static Statement statement(String owner) {
+        var current = active;
+        var view = current == null || !current.ready ? null : current.statement;
+        return view != null && view.owner().equals(owner) ? view : null;
     }
 
     static Long citizenship(String player) {
@@ -132,11 +147,13 @@ public final class SovereignStates {
         if (current != null) {
             current.capture(event.getServer());
             current.people.tick(event.getServer());
+            current.counter.tick(event.getServer());
             current.exploration.scan(event.getServer());
             var reply = current.notices.poll();
             if (reply != null) {
                 var player =
                     event.getServer().getPlayerList().getPlayer(java.util.UUID.fromString(reply.actor()));
+                if (reply.order().hasSale()) current.counter.reply(player, reply.order(), reply.status());
                 if (player != null)
                     player.sendSystemMessage(Component.literal(reply.text()));
             }
@@ -225,6 +242,7 @@ public final class SovereignStates {
         link.ping();
         session.save.set(true);
         long calls = 0, nanos = 0, cursor = 0, observations = 0, wireBytes = 0;
+        session.statement = null;
         session.tiles.clear();
         session.people.cards.clear();
         session.people.census = null;
@@ -279,8 +297,11 @@ public final class SovereignStates {
             session.people.accept(stats);
             if (order != null) {
                 session.orders.remove();
+                if (stats.hasWallet())
+                    session.statement = new Statement(order.getActor(), stats.getWallet(), stats.getTick());
                 LOG.info("Territory result {}", stats.getResult());
-                if (!session.notices.offer(new Notice(order.getActor(), stats.getResult())))
+                if (!(stats.hasWallet() && order.getName().equals("wallet"))
+                    && !session.notices.offer(new Notice(order.getActor(), stats.getResult(), order, stats.getSaleStatus())))
                     LOG.warn("Territory notification backlog");
             }
             var citizens = new java.util.HashMap<String, Long>();

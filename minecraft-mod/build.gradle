@@ -103,7 +103,7 @@ if (project.hasProperty('smoke')) {
     def gameLog = neoForge.runs.gameTestServer.gameDirectory.file('logs/latest.log')
     tasks.named('runGameTestServer') {
         doLast {
-            if (!gameLog.get().asFile.text.contains('All 3 required tests passed')) {
+            if (!gameLog.get().asFile.text.contains('All 5 required tests passed')) {
                 throw new GradleException('Missing GameTest success report')
             }
         }
